@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fake Profile Detector</title>
+  <style>
+    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+    body { margin: 0; display: flex; background: #f4f6fb; color: #1f2937; }
+    .sidebar {
+      width: 240px; min-height: 100vh; background: #ffffff;
+      border-right: 1px solid #e5e7eb; padding: 24px 16px;
+    }
+    .brand { font-size: 20px; font-weight: 700; color: #1d4ed8; margin-bottom: 28px; }
+    .nav-item {
+      padding: 10px 12px; border-radius: 8px; margin-bottom: 6px;
+      cursor: pointer; font-size: 14px; color: #374151;
+    }
+    .nav-item.active, .nav-item:hover { background: #eff6ff; color: #1d4ed8; font-weight: 600; }
+    .main { flex: 1; padding: 32px; max-width: 960px; }
+    .card {
+      background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px;
+      padding: 24px; margin-bottom: 20px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    input, textarea, select {
+      width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1;
+      border-radius: 8px; font-size: 14px;
+    }
+    .full { grid-column: 1 / -1; }
+    button {
+      margin-top: 16px; background: #1d4ed8; color: #fff; border: 0;
+      padding: 12px 20px; border-radius: 8px; font-size: 14px; font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #1e40af; }
+    .result { margin-top: 16px; padding: 16px; border-radius: 10px; display: none; }
+    .fake { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    .real { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">Fake Profile Detector</div>
+    <div class="nav-item active" onclick="showTab('analyze', this)">Analyze Profile</div>
+    <div class="nav-item" onclick="showTab('about', this)">Project Info</div>
+  </aside>
+
+  <main class="main">
+    <section id="tab-analyze" class="card">
+      <h2 style="margin-top:0;">Analyze Profile</h2>
+      <form id="analyzeForm" class="grid">
+        <div class="full">
+          <label for="bio">Bio</label>
+          <textarea id="bio" rows="3" placeholder="e.g. DM for guaranteed crypto returns http://bit.ly/x"></textarea>
+        </div>
+        <div>
+          <label for="followers">Followers</label>
+          <input id="followers" type="number" value="10" required />
+        </div>
+        <div>
+          <label for="following">Following</label>
+          <input id="following" type="number" value="3200" required />
+        </div>
+        <div>
+          <label for="posts">Posts</label>
+          <input id="posts" type="number" value="1" required />
+        </div>
+        <div>
+          <label for="account_age_days">Account Age (days)</label>
+          <input id="account_age_days" type="number" value="6" required />
+        </div>
+        <div>
+          <label for="has_profile_pic">Has Profile Picture</label>
+          <select id="has_profile_pic">
+            <option value="0" selected>No (0)</option>
+            <option value="1">Yes (1)</option>
+          </select>
+        </div>
+        <div>
+          <label for="has_external_url">Has External URL</label>
+          <select id="has_external_url">
+            <option value="1" selected>Yes (1)</option>
+            <option value="0">No (0)</option>
+          </select>
+        </div>
+        <div class="full">
+          <button type="submit">Run Detection</button>
+        </div>
+      </form>
+      <div id="resultBox" class="result"></div>
+    </section>
+
+    <section id="tab-about" class="card" style="display:none;">
+      <h2 style="margin-top:0;">Fake Profile Detector</h2>
+      <p>Backend: FastAPI + scikit-learn LogisticRegression pipeline connected to <code>/analyze</code>.</p>
+    </section>
+  </main>
+
+  <script>
+    function showTab(name, el) {
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById('tab-analyze').style.display = name === 'analyze' ? 'block' : 'none';
+      document.getElementById('tab-about').style.display = name === 'about' ? 'block' : 'none';
+    }
+
+    document.getElementById('analyzeForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        bio: document.getElementById('bio').value,
+        followers: Number(document.getElementById('followers').value),
+        following: Number(document.getElementById('following').value),
+        posts: Number(document.getElementById('posts').value),
+        account_age_days: Number(document.getElementById('account_age_days').value),
+        has_profile_pic: Number(document.getElementById('has_profile_pic').value),
+        has_external_url: Number(document.getElementById('has_external_url').value),
+      };
+
+      const box = document.getElementById('resultBox');
+      box.style.display = 'block';
+      box.className = 'result';
+      box.textContent = 'Analyzing...';
+
+      try {
+        const res = await fetch('http://127.0.0.1:8000/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        const isFake = data.label === 'fake';
+        box.className = `result ${isFake ? 'fake' : 'real'}`;
+        box.innerHTML = `<strong>Result:</strong> ${data.label.toUpperCase()} — Fake Probability: <strong>${(data.fake_probability * 100).toFixed(2)}%</strong>`;
+      } catch (err) {
+        box.className = 'result fake';
+        box.textContent = 'Error connecting to API: ' + err.message;
+      }
+    });
+  </script>
+</body>
+</html>
