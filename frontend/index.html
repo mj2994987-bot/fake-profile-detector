@@ -3,192 +3,366 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fake Profile Detector</title>
+  <title>FakeProfile Shield — Detection Suite</title>
   <style>
-    * { box-sizing: border-box; font-family: Arial, sans-serif; }
-    body { margin: 0; display: flex; background: #f4f6fb; color: #1f2937; }
+    :root {
+      --bg: #f4f6fb; --card: #ffffff; --border: #e5e7eb;
+      --text: #111827; --muted: #6b7280; --primary: #4f46e5; --primary-dark: #4338ca;
+      --high-bg: #fee2e2; --high-fg: #991b1b;
+      --med-bg: #fef3c7; --med-fg: #92400e;
+      --low-bg: #dcfce7; --low-fg: #166534;
+    }
+    * { box-sizing: border-box; font-family: "Segoe UI", Arial, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    .app { display: flex; min-height: 100vh; }
     .sidebar {
-      width: 240px; min-height: 100vh; background: #ffffff;
-      border-right: 1px solid #e5e7eb; padding: 24px 16px;
+      width: 245px; background: var(--card); border-right: 1px solid var(--border);
+      padding: 20px 14px; display: flex; flex-direction: column; gap: 4px;
     }
-    .brand { font-size: 20px; font-weight: 700; color: #1d4ed8; margin-bottom: 28px; }
-    .nav-item {
-      padding: 10px 12px; border-radius: 8px; margin-bottom: 6px;
-      cursor: pointer; font-size: 14px; color: #374151;
+    .brand { font-size: 20px; font-weight: 800; color: var(--primary); padding: 6px 10px 18px; }
+    .nav-btn {
+      width: 100%; text-align: left; border: 0; background: transparent;
+      padding: 10px 12px; border-radius: 10px; font-size: 14px; color: #374151; cursor: pointer;
     }
-    .nav-item.active, .nav-item:hover { background: #eff6ff; color: #1d4ed8; font-weight: 600; }
-    .main { flex: 1; padding: 32px; max-width: 980px; }
+    .nav-btn:hover, .nav-btn.active { background: #eef2ff; color: var(--primary); font-weight: 600; }
+    .nav-sep { height: 1px; background: var(--border); margin: 10px 8px; }
+    .content { flex: 1; display: flex; flex-direction: column; }
+    .topbar {
+      background: var(--card); border-bottom: 1px solid var(--border);
+      padding: 14px 28px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .page { padding: 28px; max-width: 1180px; width: 100%; }
+    .hero {
+      background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 55%, #ecfeff 100%);
+      border: 1px solid #dbeafe; border-radius: 18px; padding: 52px 32px; text-align: center;
+    }
+    .hero h1 { font-size: 40px; line-height: 1.15; margin: 12px 0; }
+    .hero h1 span { color: var(--primary); }
+    .pill { display: inline-block; background: #fff; border: 1px solid #e5e7eb; padding: 6px 14px; border-radius: 999px; font-size: 13px; color: var(--muted); }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; margin-bottom: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 18px; }
     .card {
-      background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px;
-      padding: 24px; margin-bottom: 20px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 20px; margin-bottom: 18px;
     }
-    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .kpi { font-size: 32px; font-weight: 800; margin-bottom: 4px; }
+    .muted { color: var(--muted); font-size: 13px; }
     label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
     input, textarea, select {
       width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1;
-      border-radius: 8px; font-size: 14px;
+      border-radius: 10px; font-size: 14px; background: #fff;
     }
-    .full { grid-column: 1 / -1; }
-    button {
-      margin-top: 16px; background: #1d4ed8; color: #fff; border: 0;
-      padding: 12px 20px; border-radius: 8px; font-size: 14px; font-weight: 600;
-      cursor: pointer;
+    .btn {
+      border: 0; border-radius: 10px; padding: 10px 16px; font-size: 14px;
+      font-weight: 600; cursor: pointer; background: var(--primary); color: #fff;
     }
-    button:hover { background: #1e40af; }
-    .result { margin-top: 16px; padding: 16px; border-radius: 10px; display: none; }
-    .fake { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
-    .real { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+    .btn:hover { background: var(--primary-dark); }
+    .btn-ghost { background: #fff; color: var(--text); border: 1px solid var(--border); }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e5e7eb; }
-    .badge { padding: 3px 8px; border-radius: 999px; font-weight: 700; font-size: 11px; }
-    .badge-fake { background: #fee2e2; color: #991b1b; }
-    .badge-real { background: #dcfce7; color: #166534; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    .badge { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .b-high { background: var(--high-bg); color: var(--high-fg); }
+    .b-med { background: var(--med-bg); color: var(--med-fg); }
+    .b-low { background: var(--low-bg); color: var(--low-fg); }
+    .bar-wrap { background: #e5e7eb; height: 9px; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .bar { height: 100%; background: var(--primary); }
+    .hidden { display: none !important; }
+    @media (max-width: 900px) { .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; } .sidebar { display: none; } }
   </style>
 </head>
 <body>
-  <aside class="sidebar">
-    <div class="brand">Fake Profile Detector</div>
-    <div class="nav-item active" onclick="showTab('analyze', this)">Analyze Profile</div>
-    <div class="nav-item" onclick="showTab('about', this)">Project Info</div>
-  </aside>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">FakeProfile Shield</div>
+      <button class="nav-btn active" data-view="home">Home</button>
+      <button class="nav-btn" data-view="dashboard">Dashboard</button>
+      <button class="nav-btn" data-view="analyze">Analyze Profile</button>
+      <button class="nav-btn" data-view="flagged">Flagged Profiles</button>
+      <button class="nav-btn" data-view="batch">Batch Screening</button>
+      <button class="nav-btn" data-view="reports">Reports</button>
+      <button class="nav-btn" data-view="model">Model Insights</button>
+      <button class="nav-btn" data-view="team">Project &amp; Team</button>
+      <button class="nav-btn" data-view="settings">Settings</button>
+    </aside>
 
-  <main class="main">
-    <section id="tab-analyze" class="card">
-      <h2 style="margin-top:0;">Analyze Profile</h2>
-      <form id="analyzeForm" class="grid">
-        <div class="full">
-          <label for="bio">Bio</label>
-          <textarea id="bio" rows="3" placeholder="e.g. DM for guaranteed crypto returns http://bit.ly/x"></textarea>
+    <div class="content">
+      <header class="topbar">
+        <strong id="topbarTitle">Home</strong>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <span class="pill" id="apiStatusPill">API: http://127.0.0.1:8000</span>
+          <span class="pill">Team: Muskan, Owais, Musfera</span>
         </div>
-        <div>
-          <label for="followers">Followers</label>
-          <input id="followers" type="number" value="10" required />
-        </div>
-        <div>
-          <label for="following">Following</label>
-          <input id="following" type="number" value="3200" required />
-        </div>
-        <div>
-          <label for="posts">Posts</label>
-          <input id="posts" type="number" value="1" required />
-        </div>
-        <div>
-          <label for="account_age_days">Account Age (days)</label>
-          <input id="account_age_days" type="number" value="6" required />
-        </div>
-        <div>
-          <label for="has_profile_pic">Has Profile Picture</label>
-          <select id="has_profile_pic">
-            <option value="0" selected>No (0)</option>
-            <option value="1">Yes (1)</option>
-          </select>
-        </div>
-        <div>
-          <label for="has_external_url">Has External URL</label>
-          <select id="has_external_url">
-            <option value="1" selected>Yes (1)</option>
-            <option value="0">No (0)</option>
-          </select>
-        </div>
-        <div class="full">
-          <button type="submit">Run Detection</button>
-        </div>
-      </form>
-      <div id="resultBox" class="result"></div>
-    </section>
+      </header>
 
-    <section class="card">
-      <h3 style="margin-top:0;">Recent Checks</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Followers</th>
-            <th>Following</th>
-            <th>Age (days)</th>
-            <th>Result</th>
-            <th>Fake Prob.</th>
-          </tr>
-        </thead>
-        <tbody id="historyBody">
-          <tr><td colspan="5" style="color:#6b7280;">No checks run yet in this session.</td></tr>
-        </tbody>
-      </table>
-    </section>
+      <main class="page">
+        <!-- HOME -->
+        <section id="view-home">
+          <div class="hero">
+            <div class="pill">Collaborative ML + FastAPI Detection Suite</div>
+            <h1>Catch <span>fake social media profiles</span> before they cause harm</h1>
+            <p class="muted" style="max-width:640px;margin:0 auto 24px;font-size:15px;">
+              Single-profile scoring, CSV batch screening, risk queues, exportable reports, and team branch tracking.
+            </p>
+            <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+              <button class="btn" onclick="go('dashboard')">Open Dashboard</button>
+              <button class="btn btn-ghost" onclick="go('analyze')">Analyze a Profile</button>
+            </div>
+          </div>
+        </section>
 
-    <section id="tab-about" class="card" style="display:none;">
-      <h2 style="margin-top:0;">Fake Profile Detector</h2>
-      <p>Team: Muskan Jabbar, Malik Owais Raza, Musfera Atif.</p>
-      <p>Backend: FastAPI + scikit-learn pipeline connected to <code>/analyze</code>.</p>
-    </section>
-  </main>
+        <!-- DASHBOARD -->
+        <section id="view-dashboard" class="hidden">
+          <div class="grid-4">
+            <div class="card"><div class="kpi" id="kpiTotal">0</div><div class="muted">Profiles screened</div></div>
+            <div class="card"><div class="kpi" style="color:var(--high-fg)" id="kpiHigh">0</div><div class="muted">High risk</div></div>
+            <div class="card"><div class="kpi" style="color:var(--med-fg)" id="kpiMed">0</div><div class="muted">Medium risk</div></div>
+            <div class="card"><div class="kpi" id="kpiReports">0</div><div class="muted">Reports generated</div></div>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0;">Priority Queue</h3>
+            <table>
+              <thead><tr><th>Username</th><th>Followers</th><th>Following</th><th>Age (d)</th><th>Fake Prob.</th><th>Risk</th><th>Action</th></tr></thead>
+              <tbody id="dashQueueBody"><tr><td colspan="7" class="muted">No profiles screened yet. Run Analyze Profile or Batch Screening.</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ANALYZE -->
+        <section id="view-analyze" class="hidden">
+          <div class="grid-2">
+            <form id="analyzeForm" class="card">
+              <h3 style="margin-top:0;">Analyze a Profile</h3>
+              <div class="grid-2" style="margin-bottom:10px;">
+                <div><label>Username</label><input id="username" value="official_sbi_help" /></div>
+                <div><label>Account Age (days)</label><input id="age" type="number" value="12" required /></div>
+                <div><label>Followers</label><input id="followers" type="number" value="50" required /></div>
+                <div><label>Following</label><input id="following" type="number" value="1500" required /></div>
+                <div><label>Posts</label><input id="posts" type="number" value="4" required /></div>
+                <div><label>Has Profile Pic</label><select id="pic"><option value="0" selected>No (0)</option><option value="1">Yes (1)</option></select></div>
+                <div style="grid-column:1/-1"><label>Has External URL</label><select id="url"><option value="1" selected>Yes (1)</option><option value="0">No (0)</option></select></div>
+                <div style="grid-column:1/-1"><label>Bio</label><textarea id="bio" rows="3" placeholder="Paste bio text..."></textarea></div>
+              </div>
+              <button class="btn" type="submit">Run Detection</button>
+            </form>
+            <div class="card">
+              <h3 style="margin-top:0;">Result</h3>
+              <div id="analyzeResult" class="muted">Run an analysis to see label, probability, and report action.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- FLAGGED -->
+        <section id="view-flagged" class="hidden">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+              <h3 style="margin:0;">Flagged &amp; Screened Profiles</h3>
+              <button class="btn btn-ghost" onclick="exportQueueCsv()">Export CSV</button>
+            </div>
+            <table>
+              <thead><tr><th>Username</th><th>Followers</th><th>Following</th><th>Age (d)</th><th>Label</th><th>Fake Prob.</th><th>Risk</th></tr></thead>
+              <tbody id="flaggedBody"><tr><td colspan="7" class="muted">No entries yet.</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- BATCH -->
+        <section id="view-batch" class="hidden">
+          <div class="card">
+            <h3 style="margin-top:0;">Batch CSV Screening (<code>/analyze-csv</code>)</h3>
+            <p class="muted">Upload a CSV with columns: <code>bio,followers,following,posts,account_age_days,has_profile_pic,has_external_url</code>.</p>
+            <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+              <input type="file" id="csvFile" accept=".csv" style="max-width:360px;" />
+              <button class="btn" onclick="runBatchCsv()">Screen CSV</button>
+            </div>
+            <div id="batchOutput" style="margin-top:16px;"></div>
+          </div>
+        </section>
+
+        <!-- REPORTS -->
+        <section id="view-reports" class="hidden">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+              <h3 style="margin:0;">Investigation Reports</h3>
+              <button class="btn btn-ghost" onclick="window.print()">Print / Save PDF</button>
+            </div>
+            <div id="reportsList" class="muted">No reports generated yet.</div>
+          </div>
+        </section>
+
+        <!-- MODEL INSIGHTS -->
+        <section id="view-model" class="hidden">
+          <div class="card">
+            <h3 style="margin-top:0;">Model Insights</h3>
+            <p class="muted">Pipeline: TF-IDF (bio) + numeric metadata + scikit-learn classifier saved at <code>ml/artifacts/model.joblib</code>.</p>
+            <table>
+              <thead><tr><th>Metric / Check</th><th>Value</th></tr></thead>
+              <tbody>
+                <tr><td>Dataset File</td><td><code>data/raw/profiles.csv</code> (12 rows after Musfera's expansion)</td></tr>
+                <tr><td>Latest Train Split Accuracy</td><td>1.00 (small sample set; add more real-world rows for production)</td></tr>
+                <tr><td>Artifact</td><td><code>ml/artifacts/model.joblib</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- PROJECT & TEAM -->
+        <section id="view-team" class="hidden">
+          <div class="card">
+            <h3 style="margin-top:0;">Fake Profile Detector — Team &amp; Workflow</h3>
+            <p class="muted">Single-workstation branch workflow merged into <code>master</code>.</p>
+          </div>
+          <div class="grid-3">
+            <div class="card"><strong>Muskan Jabbar</strong><div class="muted">Frontend &amp; Dashboard UI</div><div class="bar-wrap"><div class="bar" style="width:100%"></div></div></div>
+            <div class="card"><strong>Malik Owais Raza</strong><div class="muted">FastAPI Backend &amp; /analyze-csv</div><div class="bar-wrap"><div class="bar" style="width:100%"></div></div></div>
+            <div class="card"><strong>Musfera Atif</strong><div class="muted">Dataset Expansion &amp; ML Model</div><div class="bar-wrap"><div class="bar" style="width:100%"></div></div></div>
+          </div>
+          <div class="card">
+            <h4 style="margin-top:0;">Tech Stack</h4>
+            <span class="pill">Python</span> <span class="pill">FastAPI</span> <span class="pill">Pydantic</span> <span class="pill">scikit-learn</span> <span class="pill">joblib</span> <span class="pill">HTML/CSS/JS</span>
+          </div>
+        </section>
+
+        <!-- SETTINGS -->
+        <section id="view-settings" class="hidden">
+          <div class="card" style="max-width:560px;">
+            <h3 style="margin-top:0;">Backend Connection</h3>
+            <label>API Base URL</label>
+            <input id="apiBaseInput" value="http://127.0.0.1:8000" style="margin-bottom:12px;" />
+            <button class="btn" onclick="saveSettings()">Save</button>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
 
   <script>
-    const historyRows = [];
+    let apiBase = localStorage.getItem('fpd_api_base') || 'http://127.0.0.1:8000';
+    const state = { records: [], reports: [] };
 
-    function showTab(name, el) {
-      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-      el.classList.add('active');
-      document.getElementById('tab-analyze').style.display = name === 'analyze' ? 'block' : 'none';
-      document.getElementById('tab-about').style.display = name === 'about' ? 'block' : 'none';
+    function go(view) {
+      document.querySelectorAll('[id^="view-"]').forEach(el => el.classList.add('hidden'));
+      document.getElementById('view-' + view).classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+      document.getElementById('topbarTitle').textContent = view.charAt(0).toUpperCase() + view.slice(1);
+    }
+    document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => go(b.dataset.view)));
+
+    function saveSettings() {
+      apiBase = document.getElementById('apiBaseInput').value.trim().replace(/\/+$/, '');
+      localStorage.setItem('fpd_api_base', apiBase);
+      document.getElementById('apiStatusPill').textContent = 'API: ' + apiBase;
     }
 
-    function renderHistory() {
-      const tbody = document.getElementById('historyBody');
-      if (!historyRows.length) return;
-      tbody.innerHTML = historyRows.map(row => `
-        <tr>
-          <td>${row.followers}</td>
-          <td>${row.following}</td>
-          <td>${row.age}</td>
-          <td><span class="badge ${row.isFake ? 'badge-fake' : 'badge-real'}">${row.label.toUpperCase()}</span></td>
-          <td>${row.prob}%</td>
-        </tr>
-      `).join('');
+    function riskInfo(prob) {
+      if (prob >= 0.7) return { cls: 'b-high', label: 'High' };
+      if (prob >= 0.4) return { cls: 'b-med', label: 'Medium' };
+      return { cls: 'b-low', label: 'Low' };
+    }
+
+    function renderAll() {
+      const total = state.records.length;
+      const high = state.records.filter(r => r.prob >= 0.7).length;
+      const med = state.records.filter(r => r.prob >= 0.4 && r.prob < 0.7).length;
+      document.getElementById('kpiTotal').textContent = total;
+      document.getElementById('kpiHigh').textContent = high;
+      document.getElementById('kpiMed').textContent = med;
+      document.getElementById('kpiReports').textContent = state.reports.length;
+
+      const dashBody = document.getElementById('dashQueueBody');
+      const flagBody = document.getElementById('flaggedBody');
+      if (!total) {
+        dashBody.innerHTML = '<tr><td colspan="7" class="muted">No profiles screened yet.</td></tr>';
+        flagBody.innerHTML = '<tr><td colspan="7" class="muted">No entries yet.</td></tr>';
+      } else {
+        dashBody.innerHTML = state.records.slice(0, 8).map((r, i) => {
+          const rk = riskInfo(r.prob);
+          return `<tr><td>@${r.username}</td><td>${r.followers}</td><td>${r.following}</td><td>${r.age}</td><td>${(r.prob*100).toFixed(1)}%</td><td><span class="badge ${rk.cls}">${rk.label}</span></td><td><button class="btn btn-ghost" onclick="makeReport(${i})">Report</button></td></tr>`;
+        }).join('');
+        flagBody.innerHTML = state.records.map(r => {
+          const rk = riskInfo(r.prob);
+          return `<tr><td>@${r.username}</td><td>${r.followers}</td><td>${r.following}</td><td>${r.age}</td><td>${r.label}</td><td>${(r.prob*100).toFixed(2)}%</td><td><span class="badge ${rk.cls}">${rk.label}</span></td></tr>`;
+        }).join('');
+      }
+
+      const repBox = document.getElementById('reportsList');
+      repBox.innerHTML = state.reports.length
+        ? state.reports.map(rep => `<div class="card"><strong>Report: @${rep.username}</strong> — ${rep.label.toUpperCase()} (${(rep.prob*100).toFixed(2)}%)<div class="muted">${rep.time}</div></div>`).join('')
+        : 'No reports generated yet.';
+    }
+
+    function makeReport(idx) {
+      const r = state.records[idx];
+      if (!r) return;
+      state.reports.unshift({ ...r, time: new Date().toLocaleString() });
+      renderAll();
+      go('reports');
+    }
+
+    function exportQueueCsv() {
+      const rows = ['username,followers,following,age_days,label,fake_probability'];
+      state.records.forEach(r => rows.push(`${r.username},${r.followers},${r.following},${r.age},${r.label},${r.prob}`));
+      const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'screened_profiles.csv';
+      a.click();
     }
 
     document.getElementById('analyzeForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const username = document.getElementById('username').value || 'profile';
       const payload = {
         bio: document.getElementById('bio').value,
         followers: Number(document.getElementById('followers').value),
         following: Number(document.getElementById('following').value),
         posts: Number(document.getElementById('posts').value),
-        account_age_days: Number(document.getElementById('account_age_days').value),
-        has_profile_pic: Number(document.getElementById('has_profile_pic').value),
-        has_external_url: Number(document.getElementById('has_external_url').value),
+        account_age_days: Number(document.getElementById('age').value),
+        has_profile_pic: Number(document.getElementById('pic').value),
+        has_external_url: Number(document.getElementById('url').value),
       };
-
-      const box = document.getElementById('resultBox');
-      box.style.display = 'block';
-      box.className = 'result';
-      box.textContent = 'Analyzing...';
-
+      const out = document.getElementById('analyzeResult');
+      out.textContent = 'Analyzing...';
       try {
-        const res = await fetch('http://127.0.0.1:8000/analyze', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+        const res = await fetch(`${apiBase}/analyze`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
         });
         const data = await res.json();
-        const isFake = data.label === 'fake';
-        const prob = (data.fake_probability * 100).toFixed(2);
-        box.className = `result ${isFake ? 'fake' : 'real'}`;
-        box.innerHTML = `<strong>Result:</strong> ${data.label.toUpperCase()} | Fake Probability: <strong>${prob}%</strong>`;
-
-        historyRows.unshift({
-          followers: payload.followers,
-          following: payload.following,
-          age: payload.account_age_days,
-          label: data.label,
-          isFake,
-          prob,
-        });
-        renderHistory();
+        const prob = Number(data.fake_probability || 0);
+        const rk = riskInfo(prob);
+        state.records.unshift({ username, followers: payload.followers, following: payload.following, age: payload.account_age_days, label: data.label, prob });
+        out.innerHTML = `<p><strong>Label:</strong> ${String(data.label).toUpperCase()} <span class="badge ${rk.cls}">${rk.label}</span></p><p><strong>Fake Probability:</strong> ${(prob*100).toFixed(2)}%</p><button class="btn btn-ghost" onclick="makeReport(0)">Generate Report</button>`;
+        renderAll();
       } catch (err) {
-        box.className = 'result fake';
-        box.textContent = 'Error connecting to API: ' + err.message;
+        out.innerHTML = `<span class="badge b-high">Error</span> ${err.message}`;
       }
     });
+
+    async function runBatchCsv() {
+      const file = document.getElementById('csvFile').files[0];
+      if (!file) return alert('Choose a .csv file first.');
+      const fd = new FormData();
+      fd.append('file', file);
+      const out = document.getElementById('batchOutput');
+      out.textContent = 'Screening CSV...';
+      try {
+        const res = await fetch(`${apiBase}/analyze-csv`, { method: 'POST', body: fd });
+        const data = await res.json();
+        (data.results || []).forEach((item, i) => {
+          if (!item.error) {
+            state.records.unshift({ username: `row_${item.row || i+1}`, followers: 0, following: 0, age: 0, label: item.label, prob: Number(item.fake_probability || 0) });
+          }
+        });
+        renderAll();
+        out.innerHTML = `<div class="muted">Processed ${data.total_rows || 0} rows. Updated Dashboard &amp; Flagged Profiles.</div>`;
+      } catch (err) {
+        out.textContent = 'Batch error: ' + err.message;
+      }
+    }
+
+    document.getElementById('apiBaseInput').value = apiBase;
+    document.getElementById('apiStatusPill').textContent = 'API: ' + apiBase;
+    renderAll();
   </script>
 </body>
 </html>
