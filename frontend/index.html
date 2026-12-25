@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+ï»¿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -17,7 +17,7 @@
       cursor: pointer; font-size: 14px; color: #374151;
     }
     .nav-item.active, .nav-item:hover { background: #eff6ff; color: #1d4ed8; font-weight: 600; }
-    .main { flex: 1; padding: 32px; max-width: 960px; }
+    .main { flex: 1; padding: 32px; max-width: 980px; }
     .card {
       background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px;
       padding: 24px; margin-bottom: 20px;
@@ -38,6 +38,11 @@
     .result { margin-top: 16px; padding: 16px; border-radius: 10px; display: none; }
     .fake { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
     .real { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e5e7eb; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-weight: 700; font-size: 11px; }
+    .badge-fake { background: #fee2e2; color: #991b1b; }
+    .badge-real { background: #dcfce7; color: #166534; }
   </style>
 </head>
 <body>
@@ -92,18 +97,53 @@
       <div id="resultBox" class="result"></div>
     </section>
 
+    <section class="card">
+      <h3 style="margin-top:0;">Recent Checks</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Followers</th>
+            <th>Following</th>
+            <th>Age (days)</th>
+            <th>Result</th>
+            <th>Fake Prob.</th>
+          </tr>
+        </thead>
+        <tbody id="historyBody">
+          <tr><td colspan="5" style="color:#6b7280;">No checks run yet in this session.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
     <section id="tab-about" class="card" style="display:none;">
       <h2 style="margin-top:0;">Fake Profile Detector</h2>
-      <p>Backend: FastAPI + scikit-learn LogisticRegression pipeline connected to <code>/analyze</code>.</p>
+      <p>Team: Muskan Jabbar, Malik Owais Raza, Musfera Atif.</p>
+      <p>Backend: FastAPI + scikit-learn pipeline connected to <code>/analyze</code>.</p>
     </section>
   </main>
 
   <script>
+    const historyRows = [];
+
     function showTab(name, el) {
       document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
       el.classList.add('active');
       document.getElementById('tab-analyze').style.display = name === 'analyze' ? 'block' : 'none';
       document.getElementById('tab-about').style.display = name === 'about' ? 'block' : 'none';
+    }
+
+    function renderHistory() {
+      const tbody = document.getElementById('historyBody');
+      if (!historyRows.length) return;
+      tbody.innerHTML = historyRows.map(row => `
+        <tr>
+          <td>${row.followers}</td>
+          <td>${row.following}</td>
+          <td>${row.age}</td>
+          <td><span class="badge ${row.isFake ? 'badge-fake' : 'badge-real'}">${row.label.toUpperCase()}</span></td>
+          <td>${row.prob}%</td>
+        </tr>
+      `).join('');
     }
 
     document.getElementById('analyzeForm').addEventListener('submit', async (e) => {
@@ -131,8 +171,19 @@
         });
         const data = await res.json();
         const isFake = data.label === 'fake';
+        const prob = (data.fake_probability * 100).toFixed(2);
         box.className = `result ${isFake ? 'fake' : 'real'}`;
-        box.innerHTML = `<strong>Result:</strong> ${data.label.toUpperCase()} — Fake Probability: <strong>${(data.fake_probability * 100).toFixed(2)}%</strong>`;
+        box.innerHTML = `<strong>Result:</strong> ${data.label.toUpperCase()} | Fake Probability: <strong>${prob}%</strong>`;
+
+        historyRows.unshift({
+          followers: payload.followers,
+          following: payload.following,
+          age: payload.account_age_days,
+          label: data.label,
+          isFake,
+          prob,
+        });
+        renderHistory();
       } catch (err) {
         box.className = 'result fake';
         box.textContent = 'Error connecting to API: ' + err.message;
